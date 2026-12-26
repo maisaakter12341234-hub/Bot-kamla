@@ -297,7 +297,7 @@ function renderFrame(ctx, s, f) {
   ctx.textAlign = "left";
   ctx.fillText("Developer: N1SA9EDITZ", 34, H - 22);
   ctx.textAlign = "right";
-  ctx.fillText("Powered by N1SA9", W - 34, H - 22);
+  ctx.fillText("Powered By Nadu", W - 34, H - 22);
   ctx.restore();
 }
 
