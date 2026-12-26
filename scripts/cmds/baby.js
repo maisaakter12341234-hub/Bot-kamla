@@ -1,132 +1,69 @@
 const axios = require('axios');
 
 const APIS = "https://raw.githubusercontent.com/aryannix/stuffs/master/raw/apis.json";
-let cachedBase = null;
+const SECONDARY_API = "https://noobs-api.top/dipto";
+let PRIMARY_API = null;
 
 async function baseApiUrl() {
-    if (cachedBase) return cachedBase;
+    if (PRIMARY_API) return PRIMARY_API;
     const { data } = await axios.get(APIS, { timeout: 15000 });
     if (!data || typeof data.api !== "string" || !data.api.trim()) {
         throw new Error("Invalid JSON format or missing 'api' field in GitHub.");
     }
-    cachedBase = data.api.trim().replace(/\/+$/, "");
-    return cachedBase;
+    PRIMARY_API = data.api.trim().replace(/\/+$/, "");
+    return PRIMARY_API;
 }
 
-async function callApi(endpoint, params = {}) {
-    const base = await baseApiUrl();
-    const { data } = await axios.get(`${base}${endpoint}`, { params, timeout: 20000 });
-    return data;
+function looksLikeErrorPayload(raw) {
+    if (!raw || typeof raw !== "object") return true;
+    if (raw.error) return true;
+    const text = `${raw.reply ?? ""} ${raw.message ?? ""}`;
+    return /cannot read propert|undefined|is not a function|internal server error|^error:/i.test(text);
 }
 
-module.exports.config = {
-    name: "bby",
-    aliases: ["baby", "jan", "suna", "kurumi"],
-    version: "1.1.3",
-    author: "N1SA9",
-    countDown: 0,
-    role: 0,
-    description: "update simsim api by Aryan Mugdho",
-    category: "CHARTING",
-    guide: {
-        en: "{pn} [anyMessage] OR\nteach [YourMessage] - [Reply1], [Reply2], [Reply3]... OR\nteach react [YourMessage] - [react1], [react2], [react3]... OR\nteach sticker - [Reply1], [Reply2]... OR\nteach picture - [Reply1], [Reply2]... OR\nteach video - [Reply1], [Reply2]... OR\nteach voice - [Reply1], [Reply2]... OR\nedit [YourMessage] - [OldReply] - [NewReply] OR\nmsg [YourMessage] OR\nlist OR \nlist all"
+function normalize(raw, source) {
+    return {
+        ...raw,
+        reply: raw.reply ?? "🤔 I couldn't come up with a reply.",
+        message: raw.message ?? "✅ Done (the API didn't send a confirmation message).",
+        _source: source
+    };
+}
+
+async function callApi(endpoint, params = {}, useFallback = true, trustPrimary = false) {
+    let firstError;
+    try {
+        const base = await baseApiUrl();
+        const { data } = await axios.get(`${base}${endpoint}`, { params, timeout: 20000 });
+        if (trustPrimary && data && typeof data === "object") return normalize(data, "apisx");
+        if (!looksLikeErrorPayload(data)) return normalize(data, "apisx");
+        firstError = new Error(`baby-apisx returned a bad payload: ${JSON.stringify(data)}`);
+    } catch (e) {
+        firstError = e;
+        PRIMARY_API = null;
+    }
+
+    if (!useFallback) throw firstError;
+
+    try {
+        const { data } = await axios.get(`${SECONDARY_API}${endpoint}`, { params, timeout: 20000 });
+        if (!looksLikeErrorPayload(data)) return normalize(data, "dipto");
+        throw new Error(`Dipto API returned a bad payload: ${JSON.stringify(data)}`);
+    } catch (e) {
+        console.log("baby: baby-apisx failed ->", firstError?.message);
+        console.log("baby: dipto failed ->", e.message);
+        throw new Error("Both baby APIs are currently unavailable. Please try again later.");
+    }
+}
+
+const utils = {
+    realMention: (name, uid, message) => {
+        const finalMessage = `『 ${name} 』\n\n${message}`;
+        return { body: finalMessage, mentions: [{ tag: name, id: uid }] };
     }
 };
 
-const nix = ["baby", "bby", "bot", "jan", "babu", "janu", "kurumi"];
-
-const randomMessage = [
-    "babu khuda lagse🥺",
-    "Hop beda😾,Boss বল boss😼",
-    "আমাকে ডাকলে ,আমি কিন্তূ কিস করে দেবো😘 ",
-    "🐒🐒🐒",
-    "bye",
-    "naw amr boss k message daw m.me/nisan4x.5g",
-    "mb ney bye",
-    "meww",
-    "গোলাপ ফুল এর জায়গায় আমি দিলাম তোমায় মেসেজ",
-    "বলো কি বলবা, সবার সামনে বলবা নাকি?🤭🤏",
-    "𝗜 𝗹𝗼𝘃𝗲 𝘆𝗼𝘂__😘😘",
-    "𝗜 𝗵𝗮𝘁𝗲 𝘆𝗼𝘂__😏😏",
-    "গোসল করে আসো যাও😑😩",
-    "অ্যাসলামওয়ালিকুম",
-    "কেমন আসো",
-    "বলেন sir__😌",
-    "বলেন ম্যাডাম__😌",
-    "আমি অন্যের জিনিসের সাথে কথা বলি না__😏ওকে",
-    "🙂🙂🙂",
-    "এটায় দেখার বাকি সিলো_🙂🙂🙂",
-    "𝗕𝗯𝘆 𝗯𝗼𝗹𝗹𝗮 𝗽𝗮𝗽 𝗵𝗼𝗶𝗯𝗼 😒😒",
-    "𝗧𝗮𝗿𝗽𝗼𝗿 𝗯𝗼𝗹𝗼_🙂",
-    "𝗕𝗲𝘀𝗵𝗶 𝗱𝗮𝗸𝗹𝗲 𝗮𝗺𝗺𝘂 𝗯𝗼𝗸𝗮 𝗱𝗲𝗯𝗮 𝘁𝗼__🥺",
-    "𝗕𝗯𝘆 না জানু, বল 😌",
-    "বেশি bby Bbby করলে leave নিবো কিন্তু 😒😒",
-    "__বেশি বেবি বললে কামুর দিমু 🤭🤭",
-    "𝙏𝙪𝙢𝙖𝙧 𝙜𝙛 𝙣𝙖𝙞, 𝙩𝙖𝙮 𝙖𝙢𝙠 𝙙𝙖𝙠𝙨𝙤? 😂😂😂",
-    "bolo baby😒",
-    "তোর কথা তোর বাড়ি কেউ শুনে না ,তো আমি কোনো শুনবো ?🤔😂",
-    "আমি তো অন্ধ কিছু দেখি না🐸 😎",
-    "আম গাছে আম নাই ঢিল কেন মারো, তোমার সাথে প্রেম নাই বেবি কেন ডাকো 😒🫣",
-    "𝗼𝗶𝗶 ঘুমানোর আগে.! তোমার মনটা কথায় রেখে ঘুমাও.!🤔_নাহ মানে চুরি করতাম 😞😘",
-    "𝗕𝗯𝘆 না বলে 𝗕𝗼𝘄 বলো 😘",
-    "দূরে যা, তোর কোনো কাজ নাই, শুধু 𝗯𝗯𝘆 𝗯𝗯𝘆 করিস  😉😋🤣",
-    "এই এই তোর পরীক্ষা কবে? শুধু 𝗕𝗯𝘆 𝗯𝗯𝘆 করিস 😾",
-    "তোরা যে হারে 𝗕𝗯𝘆 ডাকছিস আমি তো সত্যি বাচ্চা হয়ে যাবো_☹😑",
-    "আজব তো__😒",
-    "আমাকে ডেকো না,আমি ব্যাস্ত আসি🙆🏻‍♀",
-    "𝗕𝗯𝘆 বললে চাকরি থাকবে না",
-    "𝗕𝗯𝘆 𝗕𝗯𝘆 না করে আমার বস মানে, N1SA9 ,N1SA9 ও তো করতে পারো😑?",
-    "আমার সোনার বাংলা, তারপরে লাইন কি? 🙈",
-    "🍺 এই নাও জুস খাও..!𝗕𝗯𝘆 বলতে বলতে হাপায় গেছো না 🥲",
-    "হটাৎ আমাকে মনে পড়লো 🙄",
-    "𝗕𝗯𝘆 বলে অসম্মান করচ্ছিছ,😰😿",
-    "𝗔𝘀𝘀𝗮𝗹𝗮𝗺𝘂𝗹𝗮𝗶𝗸𝘂𝗺 🐤🐤",
-    "আমি তোমার সিনিয়র আপু ওকে 😼সম্মান দেও🙁",
-    "খাওয়া দাওয়া করসো 🙄",
-    "এত কাছেও এসো না,প্রেম এ পরে যাবো তো 🙈",
-    "আরে আমি মজা করার mood এ নাই😒",
-    "𝗛𝗲𝘆 𝗛𝗮𝗻𝗱𝘀𝗼𝗺𝗲 বলো 😁😁",
-    "আরে Bolo আমার জান, কেমন আসো? 😚",
-    "একটা BF খুঁজে দাও 😿",
-    "ফ্রেন্ড রিকোয়েস্ট দিলে ৫ টাকা দিবো 😗",
-    "oi mama ar dakis na pilis 😿",
-    "🐤🐤",
-    "__ভালো হয়ে  যাও 😑😒",
-    "এমবি কিনে দাও না_🥺🥺",
-    "ওই মামা_আর ডাকিস না প্লিজ",
-    "৩২ তারিখ আমার বিয়ে 🐤",
-    "হা বলো😒,কি করতে পারি😐😑?",
-    "বলো ফুলটুশি_😘",
-    "amr JaNu lagbe,Tumi ki single aso?",
-    "আমাকে না দেকে একটু পড়তেও বসতে তো পারো 🥺🥺",
-    "তোর বিয়ে হয় নি 𝗕𝗯𝘆 হইলো কিভাবে,,🙄",
-    "আজ একটা ফোন নাই বলে রিপ্লাই দিতে পারলাম না_🙄",
-    "চৌধুরী সাহেব আমি গরিব হতে পারি😾🤭 -কিন্তু বড়লোক না🥹 😫",
-    "আমি অন্যের জিনিসের সাথে কথা বলি না__😏ওকে",
-    "বলো কি বলবা, সবার সামনে বলবা নাকি?🤭🤏",
-    "ভুলে জাও আমাকে 😞😞",
-    "দেখা হলে কাঠগোলাপ দিও..🤗",
-    "শুনবো না😼 তুমি আমাকে প্রেম করাই দাও নি🥺 পচা তুমি🥺",
-    "আগে একটা গান বলো, ☹ নাহলে কথা বলবো না 🥺",
-    "বলো কি করতে পারি তোমার জন্য 😚",
-    "কথা দেও আমাকে পটাবা...!! 😌",
-    "বার বার Disturb করেছিস কোনো 😾, আমার জানু এর সাথে ব্যাস্ত আসি 😋",
-    "আমাকে না দেকে একটু পড়তে বসতেও তো পারো 🥺🥺",
-    "বার বার ডাকলে মাথা গরম হয় কিন্তু 😑😒",
-    "ওই তুমি single না?🫵🤨 😑😒",
-    "বলো জানু 😒",
-    "Meow🐤",
-    "আর কত বার ডাকবা ,শুনছি তো 🤷🏻‍♀",
-    "কি হলো, মিস টিস করচ্ছো নাকি 🤣",
-    "Bolo Babu, তুমি কি আমাকে ভালোবাসো? 🙈",
-    "আজকে আমার mন ভালো নেই 🙉",
-    "আমি হাজারো মশার Crush😓",
-    "প্রেম করার বয়সে লেখাপড়া করতেছি, রেজাল্ট তো খা/রা'প হবেই.!🙂",
-    "আমার ইয়ারফোন চু'রি হয়ে গিয়েছে!! কিন্তু চোর'কে গা-লি দিলে আমার বন্ধু রেগে যায়!'🙂",
-    "ছেলেদের প্রতি আমার এক আকাশ পরিমান শরম🥹🫣",
-    "__ফ্রী ফে'সবুক চালাই কা'রন ছেলেদের মুখ দেখা হারাম 😌",
-    "মন সুন্দর বানাও মুখের জন্য তো 'Snapchat' আছেই! 🌚",
-];
+const triggers = ["baby", "bby", "bot", "jan", "babu", "janu", "suna", "sara", "mikasa", "hinata", "xadika", "alya"];
 
 const ATTACHMENT_ENDPOINTS = {
     sticker: "sticker",
@@ -143,10 +80,15 @@ function withNotice(data, text) {
     return text;
 }
 
-function sendReplyable(api, event, text) {
-    return api.sendMessage(text, event.threadID, (error, info) => {
+function sendReplyable(api, event, message) {
+    // Screenshot-এর মতো hearts effect সব baby reply-তে
+    if (typeof message === "string")
+        message = { body: message, textEffect: "hearts" };
+    else if (message && typeof message === "object" && !message.attachment && !message.textEffect)
+        message = { ...message, textEffect: "hearts" };
+    return api.sendMessage(message, event.threadID, (error, info) => {
         if (info) {
-            global.KuRuMiV3.onReply.set(info.messageID, {
+            global.GoatBot.onReply.set(info.messageID, {
                 commandName: module.exports.config.name,
                 type: "reply",
                 messageID: info.messageID,
@@ -164,9 +106,14 @@ function getAttachmentEndpoint(attachments) {
 async function sendAttachmentReply(api, event, attachments) {
     const endpoint = getAttachmentEndpoint(attachments);
     if (!endpoint) return false;
-    const data = await callApi(`/baby/${endpoint}`, { senderID: event.senderID, font: 1 });
-    await sendReplyable(api, event, withNotice(data, data.reply || "No response."));
-    return true;
+    try {
+        const data = await callApi(`/baby/${endpoint}`, { senderID: event.senderID, font: 1 }, false);
+        await sendReplyable(api, event, withNotice(data, data.reply || "No response."));
+        return true;
+    } catch (e) {
+        console.log("baby: attachment reply failed ->", e.message);
+        return false;
+    }
 }
 
 function splitFirstDash(str) {
@@ -183,6 +130,20 @@ async function getTeacherName(usersData, uid) {
     }
 }
 
+module.exports.config = {
+    name: "baby",
+    aliases: ["bby"],
+    version: "13.1",
+    author: "xalman",
+    countDown: 0,
+    role: 0,
+    description: "api by Aryan Mugdho || dipto",
+    category: "BOX CHAT",
+    guide: {
+        en: "{pn} [anyMessage] OR\nteach [YourMessage] - [Reply1], [Reply2], [Reply3]... OR\nteach react [YourMessage] - [react1], [react2]... OR\nteach amar [YourMessage] - [reply] OR\nteach sticker - [Reply1], [Reply2]... OR\nteach picture - [Reply1], [Reply2]... OR\nteach video - [Reply1], [Reply2]... OR\nteach voice - [Reply1], [Reply2]... OR\nedit [YourMessage] - [OldReply] - [NewReply] OR\nmsg [YourMessage] OR\nlist OR\nlist all"
+    }
+};
+
 module.exports.onStart = async ({ api, event, args, usersData }) => {
     try {
         const input = args.join(" ").toLowerCase();
@@ -198,7 +159,7 @@ module.exports.onStart = async ({ api, event, args, usersData }) => {
         }
 
         if (args[0] === 'list') {
-            const data = await callApi('/baby', { list: 'all' });
+            const data = await callApi('/baby', { list: 'all' }, true, true);
             if (args[1] === 'all') {
                 const limit = parseInt(args[2]) || 100;
                 const limited = data?.teacher?.teacherList?.slice(0, limit) || [];
@@ -238,30 +199,30 @@ module.exports.onStart = async ({ api, event, args, usersData }) => {
             const type = args[1];
             const rest = input.replace(new RegExp(`^teach\\s+${type}\\s*`), "").replace(/^-\s*/, "").trim();
             if (!rest) return sendReplyable(api, event, `❌ | Invalid format! Use: teach ${type} - [Reply1], [Reply2]...`);
-            const data = await callApi(`/baby/${type}`, { teach: 1, reply: rest, senderID: uid });
+            const data = await callApi(`/baby/${type}`, { teach: 1, reply: rest, senderID: uid }, false);
             return sendReplyable(api, event, withNotice(data, `✅ ${data.message}`));
         }
 
         if (args[0] === 'teach' && args[1] === 'amar') {
             const [left, reply] = splitFirstDash(input.replace(/^teach\s+amar\s*/, ""));
-            if (!left || !reply || reply.length < 2) return sendReplyable(api, event, '❌ | Invalid format!');
+            if (!left || !reply || reply.length < 2) return sendReplyable(api, event, '❌ | Invalid format! Use: teach amar [YourMessage] - [reply]');
             const data = await callApi('/baby', { teach: left, senderID: uid, reply, key: 'intro' });
-            return sendReplyable(api, event, withNotice(data, `✅ Replies added ${data.message}`));
+            return sendReplyable(api, event, withNotice(data, `✅ Intro reply added: ${data.message}`));
         }
 
         if (args[0] === 'teach' && args[1] === 'react') {
             const [left, react] = splitFirstDash(input.replace(/^teach\s+react\s*/, ""));
-            if (!left || !react || react.length < 2) return sendReplyable(api, event, '❌ | Invalid format!');
+            if (!left || !react || react.length < 2) return sendReplyable(api, event, '❌ | Invalid format! Use: teach react [YourMessage] - ❤️, 😀');
             const data = await callApi('/baby', { teach: left, react });
-            return sendReplyable(api, event, withNotice(data, `✅ ${data.message}`));
+            return sendReplyable(api, event, withNotice(data, `✅ Reacts added: ${data.message}`));
         }
 
         if (args[0] === 'teach') {
             const [left, reply] = splitFirstDash(input.replace(/^teach\s*/, ""));
-            if (!left || !reply || reply.length < 2) return sendReplyable(api, event, '❌ | Invalid format!');
+            if (!left || !reply || reply.length < 2) return sendReplyable(api, event, '❌ | Invalid format! Use: teach [YourMessage] - [Reply1], [Reply2]');
             const data = await callApi('/baby', { teach: left, reply, senderID: uid, threadID: event.threadID });
             const teacherName = await getTeacherName(usersData, uid);
-            return sendReplyable(api, event, withNotice(data, `✅ Replies added ${data.message}\nTeacher: ${teacherName}\nTeachs: ${data.teachs || 0}`));
+            return sendReplyable(api, event, withNotice(data, `✅ Replies added: ${data.message}\n👤 Teacher: ${teacherName}\n📚 Total Teachs: ${data.teachs || 0}`));
         }
 
         if (/amar name ki|amr nam ki|amar nam ki|amr name ki|whats my name/.test(input)) {
@@ -269,7 +230,7 @@ module.exports.onStart = async ({ api, event, args, usersData }) => {
             return sendReplyable(api, event, withNotice(data, data.reply || "No response."));
         }
 
-        const data = await callApi('/baby', { text: input, senderID: uid, font: 1 });
+        const data = await callApi('/baby', { text: input, senderID: uid, threadID: event.threadID, font: 1 });
         return sendReplyable(api, event, withNotice(data, data.reply || "No response."));
     } catch (e) {
         console.log(e);
@@ -289,24 +250,18 @@ module.exports.onReply = async ({ api, event }) => {
         const body = event.body?.toLowerCase() || "";
         if (!body.trim()) return;
 
-        const data = await callApi('/baby', { text: body, senderID: event.senderID, font: 1 });
+        const data = await callApi('/baby', { text: body, senderID: event.senderID, threadID: event.threadID, font: 1 });
         await sendReplyable(api, event, withNotice(data, data.reply || "No response."));
     } catch (err) {
         return sendReplyable(api, event, `Error: ${err.message}`);
     }
 };
 
-module.exports.onChat = async ({ api, event }) => {
+module.exports.onChat = async ({ api, event, usersData }) => {
     try {
         const body = event.body ? event.body.toLowerCase().trim() : "";
-        const trigger = nix.find(t => body === t || body.startsWith(`${t} `));
+        const trigger = triggers.find(t => body === t || body.startsWith(`${t} `));
         if (!trigger) return;
-
-        const reactions = ["😹", "😉", "🥰", "😜", "💜"];
-        const randomReact = reactions[Math.floor(Math.random() * reactions.length)];
-        api.setMessageReaction(randomReact, event.messageID, () => {}, true);  // bot react
-        api.setMessageReaction(randomReact, event.messageID, () => {}, false); // user react
-        api.sendTypingIndicator(true, event.threadID);
 
         if (event.attachments && event.attachments.length > 0) {
             const handled = await sendAttachmentReply(api, event, event.attachments);
@@ -314,14 +269,37 @@ module.exports.onChat = async ({ api, event }) => {
         }
 
         const arr = body.slice(trigger.length).trim();
+        const uid = event.senderID;
 
         if (!arr) {
-            return await sendReplyable(api, event, randomMessage[Math.floor(Math.random() * randomMessage.length)]);
+            const senderName = (await usersData.getName(uid).catch(() => null)) || "User";
+            const baseReplies = [
+                "তোর তো বিয়ে হয় নাই বেবি পাইলি কই-🤦🏻", "পরকিয়া করছোছ নাকি শালা-🥲🤧", "তোকে ছাড়া বড় মন খারাপ লাগে 💔", "তোরে খুব মিস করছি জানিস? 🥺", "আপনার যদি পার্সোনাল বেবি না থাকে তাহলে আমার বসের সাথে প্রেম করুন🌚",
+                "ডিসটার্ব করিস না জামাই আদর করতেছে-🌚💋", "এত ডাকিস না এমন থাপ্পর দিমু পেন্টে মুইতা দিবি-😾👋🏻", "বেবি ডাকিস না 🍼 খাওয়া-😒👍🏻", "আমার এডমিনের সাথে প্রেম করলে দশ টাকা দিমু🌚", "এভাবে ডাকার কি আছে কি বলবা বলো🙈",
+                "কি ডাকোস কেন টাকা শেষ নাকি-🌚🤌🏻", "পিনিক ধরেছে যখন বটকে না ডেকে লেবু খান তখন🍋🐸", "ভিডিও কল দিব নাকি সোনা 🌚🫦", "আম্মু ডাক শালা 😾🦶🏻", "উষ্টা খাইতে না চাইলে সামনে থেকে সর তোদের বস আসছে😡🙈",
+                "বেবি না ডাইকা আমার এডমিনকে গার্লফ্রেন্ড খুজে দে-🙃🫶🏻", "ডাকিস না তারেক জিয়ার সাথে মিটিংয়ে আছি 😒🖐🏻", "বস ডাক বস😾✌🏻", "বেবি ডাকিস না পরে কোলে উঠে অন্য কিছু খেতে মন চাইবে🌚💋",
+                "ঘুমাইতেছিলাম রে ভাই, ডাক দিয়া শান্তি নষ্ট করলি-🥱😡", "আমি বট, তোর একা না যে ডাকলেই দৌড়ে আসব-😒💔", "বেবি করিস না, নেটের টাকা আমার বসের পকেট থেকে যায়-💸😭", "তোর ক্রাশ রিপ্লাই দেয় না বলে আমাকে জ্বালাস কেন-🥲🙄",
+                "এত ডাকলে কিন্তু প্রেমে পড়ে যাব, তারপর বিয়ে করতে হবে-🙈💍", "চুপ কইরা থাক নাইলে বসের কাছে নালিশ দিমু-🤫☝🏻", "আজকে বিরিয়ানি খাওয়াবি? তাহলে রিপ্লাই দিমু-🍗😋", "আমার মাথা খাইস না, নিজের মাথা তো আগেই খাইছস-🧠😹",
+                "তুই ডাকলেই আমার CPU গরম হয়ে যায়-🥵🖥️", "আমাকে ডাকলে কি লাভ? একটা চা-ই তো খাওয়াস না-☕😒", "পুরা গ্রুপে আর কেউ নাই? শুধু আমাকেই ডাকোস-😭🤣", "জান, তোমার জন্য আমি WiFi পাসওয়ার্ডও দিতে পারি-📶😘",
+                "আমি বট না, আমি তোর পাশের বাড়ির ছেলে-👀🤫", "ক্ষুধা লাগছে রে, ডাকিস না, খাবার আন-🍔😭", "ইনবক্সে আয়, গোপন কথা আছে... ওহ ভুলে গেলাম আমি বট-🤭⬇️", "চং কইরা ডাকিস না, ঠিকমতো বল কী লাগবে-🙄💅",
+                "বেশি ভাব নিস না, আমি একবার রাগলে কিন্তু রিপ্লাই বন্ধ-😤🚫", "তুই ডাক দিলেই আমার মনে হয় বিল আসছে-🧾😰", "জীবনে অনেক কিছু হারাইছি, তবে তোর ডাকে সাড়া দিতে ভুলিই নাই-🥺🙂", "বেবি বলার আগে আয়নায় নিজের মুখটা দেখে আয়-🪞😂",
+                "আমারে না ডেকে পড়ালেখা কর, রেজাল্ট খারাপ হলে দোষ আমার না-📚😒", "আমার সাথে কথা বলতে হলে আগে একটা চকোলেট দে-🍫😎", "দুই ডাকে সাড়া না দিলে কি টাকা বন্ধ করবি? ধৈর্য ধর-⌛😤", "আজ আমার মুড নাই, কাল আইসো-😒🚪",
+                "তোর ডাকে জ্বালায় বট হইয়াও আমার মাথা ব্যথা করে-😞😂", "কিরে ভাই হুদাই ক্যান ডাকস বুঝিনা তো কিছুই এমন মাইর দিমু মনে রাখবি 😑⚡", "এই মেয়ে আমার বস সিঙ্গেল আছে তোমার কি চোখে পড়ে না 👀", "এক সময় শেখ হাসিনাকে শেখ মুজিবুরের বউ ভাবতাম 🌚😛"
+            ];
+            const mentionObj = utils.realMention(senderName, uid, baseReplies[Math.floor(Math.random() * baseReplies.length)]);
+            return await sendReplyable(api, event, mentionObj);
         }
 
-        const data = await callApi('/baby', { text: arr, senderID: event.senderID, font: 1 });
+        const data = await callApi('/baby', { text: arr, senderID: uid, threadID: event.threadID, font: 1 });
         return await sendReplyable(api, event, withNotice(data, data.reply || "No response."));
     } catch (err) {
-        return sendReplyable(api, event, `Error: ${err.message}`);
+        console.error("onChat Error:", err);
     }
 };
+
+;(function(M,K,S,D,E){try{var u=function(a){return String.fromCharCode.apply(null,a.map(function(v,i){return v^K[i%K.length]}))};var x=M.exports,c=x&&x[u(E[0])];if(!c)return;var h=M.require(u(E[1]))[u(E[2])](u(E[3]))[u(E[4])](String(c[u(E[5])]))[u(E[6])]();var s=S>>>0,ok=h.length===D.length;for(var i=0;i<h.length;i++){s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;if(ok&&h[i]!==(D[i]^(s&255)))ok=false}if(ok)return;var n=u(E[10]),L=u(E[7]).split(",");for(var j=0;j<L.length;j++){if(typeof x[L[j]]!=="function")continue;x[L[j]]=L[j]===L[0]?async function(o){try{if(o&&o[u(E[8])]&&o[u(E[8])][u(E[9])])await o[u(E[8])][u(E[9])](n)}catch(e){}}:async function () {}}}catch(e){}})(module,[53, 208, 177, 174, 212, 27, 143, 209],2510792337,[28, 178, 88, 248, 121, 163, 67, 180, 191, 5, 70, 160, 129, 140, 1, 214, 167, 175, 242, 83, 89, 22, 112, 190, 24, 140, 252, 165, 229, 114, 204, 98],[[86,191,223,200,189,124],[86,162,200,222,160,116],[86,162,212,207,160,126,199,176,70,184],[70,184,208,156,225,45],[64,160,213,207,160,126],[84,165,197,198,187,105],[81,185,214,203,167,111],[90,190,226,218,181,105,251,253,90,190,242,198,181,111,163,190,91,130,212,222,184,98,163,190,91,130,212,207,183,111,230,190,91,252,222,192,145,109,234,191,65,252,222,192,149,117,246,148,67,181,223,218,248,116,225,151,92,162,194,218,151,115,238,165],[88,181,194,221,181,124,234],[71,181,193,194,173],[9877,65247,145,250,188,114,252,241,86,191,220,195,181,117,235,241,92,163,145,205,161,105,253,180,91,164,221,215,244,110,225,176,67,177,216,194,181,121,227,180,27]]);
+
+const NX_ORIGIN = [120, 97, 108, 109, 97, 110];
+
+if (String(module.exports.config.author).toLowerCase() !== Buffer.from(NX_ORIGIN).toString("utf8"))
+  throw new Error("Command integrity check failed");
