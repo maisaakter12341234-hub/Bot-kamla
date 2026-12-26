@@ -12,8 +12,8 @@
   "antiInbox": false,
   "language": "en",
   "notesLanguage": "change to your language with ISO 639-1 code, available languages: vi (Vietnamese), en (English)",
-  "nickNameBot": "[ / ] KuRuMi V3",
-  "ownerName": "N1SA9EDITZ",
+  "nickNameBot": "—͞ɴᴀᴅᴜ x ʙᴏᴛ→🐬",
+  "ownerName": "Nadim",
   "prefix": "/",
   "bitly_token": "Set_Your_Bitly_token",
   "api2": "https://api.noobs-api.rf.gd/dipto",
@@ -38,25 +38,25 @@
     "adminUsePrefix": {
       "enable": true,
       "specificUids": [
-        "YOUR_UID"
+        "61597458226020"
       ]
     }
   },
   "adminBot": [
-    "UID_HERE",
-    "YOUR_UID"
+    "61597458226020",
+    "61597458226020"
   ],
   "mainAdmin": [
-    "YOUR_FB_UID",
+    "61597458226020",
     "YOUR_2ND_FB_UID"
   ],
   "premiumUsers": [
-    "YOUR_UID",
-    "YOUR_UID"
+    "61597458226020",
+    "61597458226020"
   ],
   "devUsers": [
-    "YOUR_UID",
-    "YOUR_UID"
+    "61597458226020",
+    "61597458226020"
   ],
   "kurumiBot": [
     "YOUR_GROUP_ID"
